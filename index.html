@@ -69,9 +69,45 @@ footer{border-top-color:var(--line)}
 .mbox{width:min(380px,100%);background:linear-gradient(145deg,#15306b,#0a1230 75%);border-left:4px solid var(--gold);padding:26px;display:grid;gap:12px;clip-path:polygon(0 0,calc(100% - 26px) 0,100% 26px,100% 100%,0 100%)}
 .mbox h3{margin:0 0 2px;font-size:20px;font-weight:800}.mbox label{display:grid;gap:5px;font-size:12px;color:var(--muted)}.mbox label[hidden]{display:none}
 .mbox .msg{min-height:16px;font-size:12px;color:#ff9b9b;margin:0}.mrow{display:flex;gap:8px}.mrow .btn{padding:11px 18px}.mrow .refresh{padding:11px 16px}
+/* ===== motion ===== */
+@keyframes rise{from{opacity:0;transform:translateY(20px)}}
+@keyframes fade{from{opacity:0}}
+@keyframes track{from{opacity:0;letter-spacing:.14em;filter:blur(7px)}}
+@keyframes slideTab{from{opacity:0;transform:translateX(-26px)}}
+@keyframes secIn{from{opacity:0;transform:translateY(10px)}}
+@keyframes lights{0%{opacity:0}8%{opacity:.9}14%{opacity:.1}24%{opacity:1}30%{opacity:.3}42%{opacity:1}}
+@keyframes breathe{from{opacity:1}to{opacity:.7}}
+@keyframes rowIn{from{opacity:0;transform:translateX(-24px)}}
+@keyframes pop{0%{opacity:0;transform:translateY(-12px) scale(.97);box-shadow:0 0 0 2px var(--gold)}60%{box-shadow:0 0 22px 2px rgba(243,201,105,.55)}100%{box-shadow:0 0 0 0 transparent}}
+@keyframes flash{0%{transform:translateY(var(--dy,0));box-shadow:0 0 0 2px var(--cyan),0 0 22px rgba(39,211,255,.5)}100%{box-shadow:0 0 0 0 transparent}}
+@keyframes out{from{max-height:130px}to{opacity:0;transform:translateX(30px);max-height:0;padding-top:0;padding-bottom:0;margin-top:-5px;margin-bottom:-5px}}
+@keyframes boxIn{from{opacity:0;transform:translateY(14px) scale(.96)}}
+@keyframes shake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+body:after{animation:lights 1.6s steps(1,end) backwards,breathe 7s ease-in-out 1.6s infinite alternate}
+.section.active{animation:secIn .4s backwards}
+body.boot .topline{animation:fade .8s .1s backwards}
+body.boot .brand small{animation:rise .6s .25s backwards}
+body.boot .brand h1{animation:track 1.1s .4s cubic-bezier(.2,.8,.2,1) backwards}
+body.boot .brand p{animation:rise .7s .9s backwards}
+body.boot .tab:nth-child(1){animation:slideTab .6s 1s backwards}
+body.boot .tab:nth-child(2){animation:slideTab .6s 1.1s backwards}
+body.boot #home .card:nth-child(1){animation:rise .8s 1.15s cubic-bezier(.2,.8,.2,1) backwards}
+body.boot #home .card:nth-child(2){animation:rise .8s 1.3s cubic-bezier(.2,.8,.2,1) backwards}
+body.boot .stat:nth-child(1){animation:rise .7s 1.5s backwards}
+body.boot .stat:nth-child(2){animation:rise .7s 1.6s backwards}
+body.boot .stat:nth-child(3){animation:rise .7s 1.7s backwards}
+.card{transition:transform .35s cubic-bezier(.2,.8,.2,1),filter .35s}
+.go span{display:inline-block;transition:transform .25s}
+.tab{transition:background .2s,color .2s,transform .2s}
+@media(hover:hover){.card:hover{transform:translateY(-6px);filter:brightness(1.14)}.go:hover span{transform:translate(4px,-4px)}.tab:hover{transform:translateY(-2px)}.winner{transition:background .2s,transform .2s}.winner:not(.edit):hover{transform:translateX(5px)}}
+.winners.enter .winner{animation:rowIn .5s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:calc(var(--n,0)*55ms)}
+.winner.pop{animation:pop .8s ease-out}.winner.flash{animation:flash .6s ease-out}.winner.out{overflow:hidden;animation:out .28s ease forwards}
+#editTools,.addrow{animation:rise .35s backwards}
+.modal:not([hidden]){animation:fade .2s}.modal:not([hidden]) .mbox{animation:boxIn .35s cubic-bezier(.2,.9,.3,1.1)}.mbox.shake{animation:shake .4s}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
 </style>
 </head>
-<body>
+<body class="boot">
 <div class="shell">
   <div class="topline"><span>KHL · FC ONLINE COMMUNITY</span><span>EST. K LEAGUE HELL PARTY</span></div>
   <header class="brand">
@@ -135,7 +171,7 @@ const $ = id => document.getElementById(id);
 document.querySelectorAll(".tab").forEach(btn => btn.addEventListener("click", () => {
   document.querySelectorAll(".tab").forEach(x => x.classList.toggle("active", x === btn));
   document.querySelectorAll(".section").forEach(x => x.classList.toggle("active", x.id === btn.dataset.tab));
-  if(btn.dataset.tab === "winners") loadWinners();
+  if(btn.dataset.tab === "winners"){ANIM=true;render();loadWinners()}
 }));
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 async function readJson(url){
@@ -152,25 +188,27 @@ function fromCup(d){return (Array.isArray(d&&d.winners)?d.winners:[]).filter(w=>
  .sort((x,y)=>(parseInt(y.year)||0)-(parseInt(x.year)||0))}
 function fromNations(d){return (Array.isArray(d&&d.champions)?d.champions:[]).filter(w=>w.team).map(w=>({id:String(w.id||w.tournamentId||nid()),year:String(w.season||""),name:w.team,runner:w.runner||""}))
  .sort((x,y)=>(parseInt(y.year)||0)-(parseInt(x.year)||0))}
+let ANIM=false,FL={};
+const countTo=(el,n)=>{const f=+el.textContent||0;if(f===n||matchMedia("(prefers-reduced-motion:reduce)").matches){el.textContent=n;return}const t0=performance.now();(function g(t){const p=Math.min(1,(t-t0)/700);el.textContent=Math.round(f+(n-f)*(1-Math.pow(1-p,3)));if(p<1)requestAnimationFrame(g)})(t0)};
 function recent(k){try{const o=JSON.parse(localStorage.getItem("khl_recent_"+k)||"null");return o&&Date.now()-o.t<6e5?o.list:null}catch(e){return null}}
 function render(){
   for(const k in LG){
     const L=S[k]; $("cnt-"+k).textContent=L.length+"회";
-    $(k==="cup"?"cupCount":"nationCount").textContent=L.length;
-    $("list-"+k).innerHTML=L.length?L.map((w,i)=>editing?`
-      <article class="winner edit" data-k="${k}" data-i="${i}">
+    countTo($(k==="cup"?"cupCount":"nationCount"),L.length);
+    $("list-"+k).classList.toggle("enter",ANIM);$("list-"+k).innerHTML=L.length?L.map((w,i)=>editing?`
+      <article class="winner edit${w.id===FL.id?" "+FL.c:""}" data-k="${k}" data-i="${i}" style="--n:${Math.min(i,12)};--dy:${FL.dy||0}px">
         <input class="in" data-f="year" value="${esc(w.year)}" placeholder="연도">
         <div class="fields"><input class="in" data-f="name" value="${esc(w.name)}" placeholder="우승자 이름"><input class="in" data-f="runner" value="${esc(w.runner)}" placeholder="준우승 (선택)"></div>
         <div class="ctl"><button data-a="up" title="위로" ${i===0?"disabled":""}>↑</button><button data-a="down" title="아래로" ${i===L.length-1?"disabled":""}>↓</button><button class="del" data-a="del" title="삭제">✕</button></div>
       </article>`:`
-      <article class="winner">
+      <article class="winner" style="--n:${Math.min(i,12)}">
         <div class="year">${esc(w.year||"기록")}</div>
         <div><div class="winner-name">${esc(w.name)}</div>${w.runner?`<div class="winner-meta">준우승 · ${esc(w.runner)}</div>`:""}</div>
       </article>`).join(""):`<div class="empty">아직 등록된 우승 기록이 없습니다.</div>`;
     const ad=$("add-"+k);ad.style.display=editing?"grid":"none";
     if(editing&&!ad.firstChild)ad.innerHTML=`<input class="in" placeholder="연도"><input class="in" placeholder="우승자"><input class="in" placeholder="준우승(선택)"><button class="btn" data-add="${k}">+ 추가</button>`;
   }
-  $("editBtn").classList.toggle("on",editing);$("editBtn").textContent=editing?"✓ 편집 완료":"✎ 편집 모드";
+  ANIM=false;FL={};$("editBtn").classList.toggle("on",editing);$("editBtn").textContent=editing?"✓ 편집 완료":"✎ 편집 모드";
   $("editTools").style.display=editing?"block":"none";
 }
 async function loadWinners(){
@@ -191,12 +229,12 @@ list.addEventListener("click",e=>{
   const add=e.target.closest("[data-add]");
   if(add){const k=add.dataset.add,r=add.parentElement,v=[...r.querySelectorAll("input")];
     if(!v[1].value.trim()){v[1].focus();return}
-    S[k].unshift({id:nid(),year:v[0].value.trim(),name:v[1].value.trim(),runner:v[2].value.trim()});
+    const nw=nid();FL={id:nw,c:"pop"};S[k].unshift({id:nw,year:v[0].value.trim(),name:v[1].value.trim(),runner:v[2].value.trim()});
     MOD[k]=true;saveLocal();v.forEach(i=>i.value="");render();return}
   const b=e.target.closest("[data-a]");if(!b)return;
   const row=b.closest(".winner"),k=row.dataset.k,i=+row.dataset.i,L=S[k];
-  if(b.dataset.a==="del"){if(!confirm(`"${L[i].name}" 기록을 삭제할까요?`))return;L.splice(i,1)}
-  else{const j=b.dataset.a==="up"?i-1:i+1;if(j<0||j>=L.length)return;[L[i],L[j]]=[L[j],L[i]]}
+  if(b.dataset.a==="del"){if(!confirm(`"${L[i].name}" 기록을 삭제할까요?`))return;const id=L[i].id;row.classList.add("out");MOD[k]=true;setTimeout(()=>{const x=L.findIndex(y=>y.id===id);if(x>=0)L.splice(x,1);saveLocal();render()},280);return}
+  else{const j=b.dataset.a==="up"?i-1:i+1;if(j<0||j>=L.length)return;FL={id:L[i].id,c:"flash",dy:b.dataset.a==="up"?16:-16};[L[i],L[j]]=[L[j],L[i]]}
   MOD[k]=true;saveLocal();render();
 });
 list.addEventListener("input",e=>{
@@ -223,7 +261,7 @@ $("editBtn").addEventListener("click",()=>{
 $("lgCancel").addEventListener("click",()=>{$("login").hidden=true});
 $("loginForm").addEventListener("submit",async e=>{
   e.preventDefault();const msg=$("lgMsg"),pw=$("lgPw").value;msg.textContent="";
-  if($("lgId").value.trim()!==ADMIN_ID||await sha("khl:"+pw)!==ADMIN_HASH){msg.textContent="아이디 또는 비밀번호가 맞지 않습니다.";return}
+  if($("lgId").value.trim()!==ADMIN_ID||await sha("khl:"+pw)!==ADMIN_HASH){msg.textContent="아이디 또는 비밀번호가 맞지 않습니다.";const mb=$("loginForm");mb.classList.remove("shake");void mb.offsetWidth;mb.classList.add("shake");return}
   let tok=await openToken(pw);
   if(!tok){const t=$("lgTok").value.trim();
     if(!t){$("tokRow").hidden=false;msg.textContent="처음 한 번만 GitHub 토큰을 입력해 주세요.";$("lgTok").focus();return}
@@ -259,6 +297,7 @@ $("copyJson").addEventListener("click",async()=>{
 });
 $("reload").addEventListener("click",loadWinners);
 loadWinners();
+setTimeout(()=>document.body.classList.remove("boot"),2800);
 </script>
 </body>
 </html>
